@@ -12,6 +12,8 @@ const hourlyWeatherSchema = z.object({
   temperature_2m: z.array(z.number().nullable()),
   relative_humidity_2m: z.array(z.number().nullable()),
   wind_speed_10m: z.array(z.number().nullable()),
+  wind_direction_10m: z.array(z.number().nullable()),
+  weather_code: z.array(z.number().nullable()),
   cloud_cover: z.array(z.number().nullable()),
 });
 
@@ -53,7 +55,7 @@ export async function getWeatherForTimestamp(timestamp: string): Promise<Weather
   url.searchParams.set('longitude', String(longitude));
   url.searchParams.set(
     'hourly',
-    'temperature_2m,relative_humidity_2m,wind_speed_10m,cloud_cover',
+    'temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,weather_code,cloud_cover',
   );
   url.searchParams.set('temperature_unit', 'fahrenheit');
   url.searchParams.set('wind_speed_unit', 'mph');
@@ -82,6 +84,8 @@ export async function getWeatherForTimestamp(timestamp: string): Promise<Weather
   const temperature = result.data.hourly.temperature_2m[index];
   const humidity = result.data.hourly.relative_humidity_2m[index];
   const windSpeed = result.data.hourly.wind_speed_10m[index];
+  const windDirection = result.data.hourly.wind_direction_10m[index];
+  const weatherCode = result.data.hourly.weather_code[index];
   const cloudCover = result.data.hourly.cloud_cover[index];
 
   if (
@@ -97,6 +101,8 @@ export async function getWeatherForTimestamp(timestamp: string): Promise<Weather
     temp: temperature,
     humidity,
     windSpeed,
+    windDirection: windDirection ?? undefined,
+    weatherCode: weatherCode ?? undefined,
     cloudCover,
     latitude,
     longitude,

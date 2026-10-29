@@ -29,10 +29,13 @@ export async function saveSighting(sighting: Sighting) {
   const validated = sightingsSchema.element.parse(sighting);
   const operation = writeQueue.then(async () => {
     const sightings = await getData();
-    const next = [...sightings, validated];
-    await fs.writeFile(temporaryFilePath, JSON.stringify(next, null, 2) + '\n', 'utf8');
-    await fs.rename(temporaryFilePath, dataFilePath);
+    await writeSightings([...sightings, validated]);
   });
   writeQueue = operation.catch(() => undefined);
   return operation;
+}
+
+async function writeSightings(sightings: Sighting[]) {
+  await fs.writeFile(temporaryFilePath, JSON.stringify(sightings, null, 2) + '\n', 'utf8');
+  await fs.rename(temporaryFilePath, dataFilePath);
 }

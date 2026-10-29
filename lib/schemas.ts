@@ -4,6 +4,8 @@ export const weatherDataSchema = z.object({
   temp: z.number(),
   humidity: z.number(),
   windSpeed: z.number(),
+  windDirection: z.number().min(0).max(360).optional(),
+  weatherCode: z.number().int().min(0).max(99).optional(),
   cloudCover: z.number(),
   latitude: z.number(),
   longitude: z.number(),

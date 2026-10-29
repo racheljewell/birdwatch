@@ -1,13 +1,17 @@
 # Birdwatch
 
-Birdwatch is a small Next.js app for recording bird sightings. The form:
+Birdwatch is a small Next.js app for recording and exploring bird sightings. The app includes:
 
-- Suggests locally reported bird names first, followed by the broader eBird taxonomy, as you type.
-- Validates the selected common name against eBird.
-- Saves the eBird scientific name and family automatically.
-- Defaults the sighting timestamp to the current local time, while allowing it to be changed.
-- Fetches hourly weather for a fixed location and the selected timestamp.
-- Stores sightings in a local data.json file with atomic writes and Zod validation.
+- A dashboard with summary statistics and a recent-sightings table.
+- Species search across your saved observations, with yearly calendar and trend views.
+- Day/month browsing that summarizes species and total birds observed.
+- A sighting form that:
+  - Suggests locally reported bird names first, followed by the broader eBird taxonomy, as you type.
+  - Validates the selected common name against eBird.
+  - Saves the eBird scientific name and family automatically.
+  - Defaults the sighting timestamp to the current local time, while allowing it to be changed.
+  - Fetches hourly weather for a fixed location and the selected timestamp.
+  - Stores sightings in a local data.json file with atomic writes and Zod validation.
 
 ## Requirements
 
@@ -73,15 +77,19 @@ The tests cover the Zod validation contracts, legacy sighting defaults, configur
 
 ## Data and weather behavior
 
-Each saved sighting contains the bird’s eBird taxonomy data, timestamp, notes, and a weather snapshot. Weather values are stored in Fahrenheit and miles per hour.
+Each saved sighting contains the bird’s eBird taxonomy data, timestamp, notes, and a weather snapshot. Weather values are stored in Fahrenheit and miles per hour; new weather snapshots also include a WMO weather code and wind direction in meteorological degrees. Older records without these fields remain valid.
 
 Historical timestamps use Open-Meteo’s archive data. Current and future timestamps use its forecast endpoint. If weather cannot be retrieved for the selected timestamp, the sighting is not saved.
 
 The app currently writes local sightings to data.json. The file is created when the first sighting is saved and is ignored by Git because it contains local observation data. This storage is appropriate for a single-user local app; use a database before deploying for multiple users or concurrent writes.
 
+The repository also includes [sample.json](./sample.json), an illustrative year of sightings for previewing the dashboard at /dashboard/sample. It is not loaded automatically; copy it to data.json only if you want to replace your local data with the sample records.
+
 The form records both the entered local timestamp and an ISO UTC timestamp, along with the configured IANA timezone. This preserves the intended observation time across daylight-saving changes and future migrations.
 
 Bird suggestions use the fixed weather location as their geographic reference. Locally observed species are ranked first using EBIRD_RADIUS_KM and EBIRD_LOOKBACK_DAYS. The full eBird taxonomy remains available as a fallback so unusual sightings are not blocked.
+
+The dashboard is available at /dashboard, with navigation links between the dashboard and sighting form. A sample version using sample.json is available at /dashboard/sample. Species trend charts summarize your saved observations only; they do not query eBird. The calendar shows observation days for a selected year, while monthly and time-of-day charts show total birds observed. Weather summaries describe observed conditions and should not be interpreted as causal analysis.
 
 ## Data sources and attribution
 
@@ -97,6 +105,9 @@ The app displays:
 
 - app/page.tsx — main page.
 - app/entryForm.tsx — client-side sighting form and autocomplete.
+- app/dashboard/page.tsx — dashboard route and server-side data loading.
+- app/dashboard/dashboard.tsx — dashboard tables, filters, calendar, and trends.
+- app/dashboard/sample/page.tsx — sample dashboard route using sample.json.
 - app/actions.ts — server-side form validation and saving.
 - app/ebird.ts — server-side eBird taxonomy integration.
 - app/weather.ts — server-side Open-Meteo integration.

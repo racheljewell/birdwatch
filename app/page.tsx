@@ -1,5 +1,6 @@
 import EntryForm from './entryForm';
 import { formatDateTimeLocal, getConfiguredTimezone } from '../lib/time';
+import Link from 'next/link';
 
 export default function Home() {
   return (
@@ -30,6 +31,12 @@ export default function Home() {
             </h1>
           </div>
         </div>
+        <Link
+          href="/dashboard"
+          className="self-start rounded-full border border-[#cfd9cf] px-4 py-2 text-sm font-medium text-[#315b47] transition hover:bg-[#eef4ed]"
+        >
+          View dashboard
+        </Link>
         <EntryForm
           initialTimestamp={formatDateTimeLocal(new Date(), getConfiguredTimezone())}
         />
@@ -54,6 +61,12 @@ export default function Home() {
           </a>
           .
         </p>
+        <Link
+          href="/dashboard/sample"
+          className="self-center text-xs text-[#718077] underline underline-offset-2 transition hover:text-[#315b47]"
+        >
+          View sample dashboard
+        </Link>
       </div>
     </main>
   );
