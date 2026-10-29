@@ -11,9 +11,10 @@ type BirdSuggestion = {
   family?: string;
 };
 
-type EntryFormProps = { initialTimestamp: string };
+type TodayBird = { commonName: string; count: number };
+type EntryFormProps = { initialTimestamp: string; todayBirds: TodayBird[] };
 
-export default function EntryForm({ initialTimestamp }: EntryFormProps) {
+export default function EntryForm({ initialTimestamp, todayBirds }: EntryFormProps) {
   const [commonName, setCommonName] = useState('');
   const [suggestions, setSuggestions] = useState<BirdSuggestion[]>([]);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
@@ -21,14 +22,28 @@ export default function EntryForm({ initialTimestamp }: EntryFormProps) {
   const [searching, setSearching] = useState(false);
   const [suggestionError, setSuggestionError] = useState('');
   const [submittedName, setSubmittedName] = useState('');
+  const [countEdited, setCountEdited] = useState(false);
+  const [timestampEdited, setTimestampEdited] = useState(false);
+  const [todayBirdsOpen, setTodayBirdsOpen] = useState(false);
   const comboboxRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const todayBirdsButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerCloseRef = useRef<HTMLButtonElement>(null);
+  const drawerWasOpen = useRef(false);
+  const restoreDrawerFocus = useRef(true);
   const inputId = useId();
   const listboxId = inputId + '-suggestions';
+  const countId = inputId + '-count';
+  const timestampId = inputId + '-timestamp';
   const [state, formAction, pending] = useActionState(
     async (previousState: FormState, formData: FormData) => {
       setSubmittedName(String(formData.get('commonName') || ''));
+      setCountEdited(false);
+      setTimestampEdited(false);
       const result = await createBirdEntry(previousState, formData);
       if (result.status === 'success') {
+        formRef.current?.reset();
         setCommonName('');
         setSuggestions([]);
         setSuggestionsOpen(false);
@@ -42,6 +57,8 @@ export default function EntryForm({ initialTimestamp }: EntryFormProps) {
     state.errors?.commonName?.[0] && commonName === submittedName
       ? state.errors.commonName[0]
       : undefined;
+  const displayedCountError = countEdited ? undefined : state.errors?.count?.[0];
+  const displayedTimestampError = timestampEdited ? undefined : state.errors?.timestamp?.[0];
 
   useEffect(() => {
     const closeOnOutsideClick = (event: MouseEvent) => {
@@ -82,6 +99,25 @@ export default function EntryForm({ initialTimestamp }: EntryFormProps) {
     };
   }, [commonName]);
 
+  useEffect(() => {
+    if (!todayBirdsOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTodayBirdsOpen(false);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [todayBirdsOpen]);
+
+  useEffect(() => {
+    if (todayBirdsOpen) {
+      drawerCloseRef.current?.focus();
+    } else if (drawerWasOpen.current && restoreDrawerFocus.current) {
+      todayBirdsButtonRef.current?.focus();
+    }
+    drawerWasOpen.current = todayBirdsOpen;
+    restoreDrawerFocus.current = true;
+  }, [todayBirdsOpen]);
+
   function chooseSuggestion(suggestion: BirdSuggestion) {
     setCommonName(suggestion.commonName);
     setSuggestions([]);
@@ -90,19 +126,21 @@ export default function EntryForm({ initialTimestamp }: EntryFormProps) {
   }
 
   return (
-    <form action={formAction} className="flex w-full max-w-xl flex-col gap-5">
+    <form ref={formRef} action={formAction} aria-busy={pending} className="flex w-full max-w-xl flex-col gap-5">
       <div ref={comboboxRef} className="relative">
         <label htmlFor={inputId} className="flex flex-col gap-2 text-sm font-medium">
           Common name
           <input
+            ref={inputRef}
             id={inputId}
             type="text"
             name="commonName"
             value={commonName}
             role="combobox"
             aria-autocomplete="list"
+            aria-required="true"
             aria-expanded={suggestionsOpen}
-            aria-controls={listboxId}
+            aria-controls={suggestionsOpen && suggestions.length ? listboxId : undefined}
             aria-activedescendant={
               highlightedIndex >= 0 ? listboxId + '-' + highlightedIndex : undefined
             }
@@ -116,6 +154,7 @@ export default function EntryForm({ initialTimestamp }: EntryFormProps) {
               setSearching(value.trim().length >= 2);
               setSuggestionError('');
             }}
+            disabled={pending}
             onKeyDown={(event) => {
               if (!suggestionsOpen || suggestions.length === 0) {
                 if (event.key === 'ArrowDown' && commonName.trim().length >= 2) {
@@ -147,8 +186,11 @@ export default function EntryForm({ initialTimestamp }: EntryFormProps) {
             {!searching && suggestions.length > 0 && (
               <ul id={listboxId} role="listbox" className="py-1">
                 {suggestions.map((suggestion, index) => (
-                  <li key={suggestion.commonName} id={listboxId + '-' + index} role="option" aria-selected={index === highlightedIndex}>
+                <li key={suggestion.commonName}>
                     <button
+                      id={listboxId + '-' + index}
+                      role="option"
+                      aria-selected={index === highlightedIndex}
                       type="button"
                       className="w-full px-3 py-2 text-left text-[#26352e] transition hover:bg-[#eef4ed] focus:bg-[#eef4ed] focus:outline-none"
                       onMouseDown={(event) => event.preventDefault()}
@@ -161,7 +203,7 @@ export default function EntryForm({ initialTimestamp }: EntryFormProps) {
               </ul>
             )}
             {!searching && !suggestionError && suggestions.length === 0 && (
-              <p className="px-3 py-2 text-[#718077]">No matching local birds found.</p>
+              <p className="px-3 py-2 text-[#718077]">No matching birds found.</p>
             )}
             {suggestionError && <p className="px-3 py-2 text-red-600">{suggestionError}</p>}
           </div>
@@ -173,23 +215,31 @@ export default function EntryForm({ initialTimestamp }: EntryFormProps) {
         )}
       </div>
 
-      <label className="flex flex-col gap-2 text-sm font-medium">
+      <label htmlFor={countId} className="flex flex-col gap-2 text-sm font-medium">
         Number observed
-        <input type="number" name="count" min="1" step="1" defaultValue="1" required
+        <input id={countId} type="number" name="count" min="1" step="1" defaultValue="1" required
+          disabled={pending}
+          onChange={() => setCountEdited(true)}
+          aria-invalid={Boolean(displayedCountError)}
+          aria-describedby={displayedCountError ? countId + '-error' : undefined}
           className="rounded-lg border border-[#cfd9cf] bg-white px-3 py-2 font-normal outline-none focus:border-[#315b47] focus:ring-2 focus:ring-[#dce8dd]" />
-        {state.errors?.count?.[0] && <span className="text-sm font-normal text-red-600">{state.errors.count[0]}</span>}
+        {displayedCountError && <span id={countId + '-error'} className="text-sm font-normal text-red-600">{displayedCountError}</span>}
       </label>
 
-      <label className="flex flex-col gap-2 text-sm font-medium">
+      <label htmlFor={timestampId} className="flex flex-col gap-2 text-sm font-medium">
         Timestamp
-        <input type="datetime-local" name="timestamp" defaultValue={initialTimestamp} required
+        <input id={timestampId} type="datetime-local" name="timestamp" defaultValue={initialTimestamp} required
+          disabled={pending}
+          onChange={() => setTimestampEdited(true)}
+          aria-invalid={Boolean(displayedTimestampError)}
+          aria-describedby={displayedTimestampError ? timestampId + '-error' : undefined}
           className="rounded-lg border border-[#cfd9cf] bg-white px-3 py-2 font-normal outline-none focus:border-[#315b47] focus:ring-2 focus:ring-[#dce8dd]" />
-        {state.errors?.timestamp?.[0] && <span className="text-sm font-normal text-red-600">{state.errors.timestamp[0]}</span>}
+        {displayedTimestampError && <span id={timestampId + '-error'} className="text-sm font-normal text-red-600">{displayedTimestampError}</span>}
       </label>
 
       <label className="flex flex-col gap-2 text-sm font-medium">
         Field notes
-        <textarea name="notes" rows={4}
+        <textarea name="notes" rows={4} disabled={pending}
           className="rounded-lg border border-[#cfd9cf] bg-white px-3 py-2 font-normal outline-none focus:border-[#315b47] focus:ring-2 focus:ring-[#dce8dd]" />
       </label>
 
@@ -201,6 +251,78 @@ export default function EntryForm({ initialTimestamp }: EntryFormProps) {
         className="rounded-lg bg-[#315b47] px-4 py-3 font-medium text-white transition hover:bg-[#264936] disabled:cursor-not-allowed disabled:opacity-50">
         {pending ? 'Saving…' : 'Save bird entry'}
       </button>
+
+      <button
+        type="button"
+        aria-expanded={todayBirdsOpen}
+        ref={todayBirdsButtonRef}
+        aria-controls="today-birds-drawer"
+        onClick={() => setTodayBirdsOpen((open) => !open)}
+        className="self-start rounded-full border border-[#cfd9cf] px-4 py-2 text-sm font-medium text-[#315b47] transition hover:bg-[#eef4ed]"
+      >
+        Today&apos;s birds{todayBirds.length ? ' · ' + todayBirds.length : ''}
+      </button>
+
+      <div
+        className={
+          'fixed inset-y-0 right-0 z-30 w-full max-w-sm transition-transform duration-300 ' +
+          (todayBirdsOpen ? 'translate-x-0' : 'pointer-events-none translate-x-full')
+        }
+        inert={!todayBirdsOpen}
+      >
+          <aside
+            id="today-birds-drawer"
+            aria-label="Birds seen today"
+            aria-hidden={!todayBirdsOpen}
+            className="flex h-full w-full flex-col border-l border-[#ded5c5] bg-[#fffdf8] p-6 shadow-[-12px_0_35px_rgba(93,72,43,0.12)]"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#6f8b77]">
+                  Field notes
+                </p>
+                <h2 className="mt-2 font-display text-3xl text-[#203c2d]">Today&apos;s birds</h2>
+              </div>
+              <button
+                ref={drawerCloseRef}
+                type="button"
+                aria-label="Close today's birds"
+                onClick={() => setTodayBirdsOpen(false)}
+                className="rounded-full px-2 py-1 text-2xl leading-none text-[#718077] transition hover:bg-[#eef4ed] hover:text-[#315b47]"
+              >
+                ×
+              </button>
+            </div>
+            {todayBirds.length ? (
+              <ul className="mt-6 divide-y divide-[#eef0ea] overflow-y-auto rounded-lg border border-[#e4e8df] bg-white">
+                {todayBirds.map((bird) => (
+                  <li key={bird.commonName} className="flex items-center justify-between gap-4 px-3 py-3 text-sm">
+                    <span>
+                      <span className="font-medium text-[#315b47]">{bird.commonName}</span>
+                      <span className="ml-2 text-[#718077]">{bird.count} observed</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCommonName(bird.commonName);
+                        setSuggestions([]);
+                        setSuggestionsOpen(false);
+                        restoreDrawerFocus.current = false;
+                        setTodayBirdsOpen(false);
+                        inputRef.current?.focus();
+                      }}
+                      className="shrink-0 rounded-full border border-[#cfd9cf] px-3 py-1.5 text-xs font-medium text-[#315b47] transition hover:bg-[#eef4ed]"
+                    >
+                      Add another
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-6 text-sm text-[#718077]">No birds recorded today.</p>
+            )}
+          </aside>
+        </div>
     </form>
   );
 }

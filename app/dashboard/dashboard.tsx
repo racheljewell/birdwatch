@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import type { Sighting } from '../../lib/schemas';
 
-type DashboardProps = { sightings: Sighting[] };
+type DashboardProps = { sightings: Sighting[]; initialMonth?: string };
 const ALL_SPECIES = '__all__';
 
 const cardClass = 'rounded-2xl border border-[#ded5c5] bg-[#fffdf8] p-6 shadow-[0_12px_35px_rgba(93,72,43,0.07)]';
@@ -16,6 +16,7 @@ function displayDate(sighting: Sighting) {
   const [year, month, day] = dateKey(sighting).split('-').map(Number);
   const [hour, minute] = sighting.timestamp.slice(11, 16).split(':').map(Number);
   return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -30,6 +31,13 @@ function monthName(month: number) {
     new Date(Date.UTC(2024, month, 1)),
   );
 }
+
+const seasonMonths: Record<string, number[]> = {
+  spring: [2, 3, 4],
+  summer: [5, 6, 7],
+  fall: [8, 9, 10],
+  winter: [11, 0, 1],
+};
 
 function average(values: number[]) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
@@ -62,14 +70,14 @@ function speciesNames(sightings: Sighting[]) {
   return [...new Set(sightings.map((sighting) => sighting.commonName))].sort();
 }
 
-export default function Dashboard({ sightings }: DashboardProps) {
+export default function Dashboard({ sightings, initialMonth }: DashboardProps) {
   const [speciesQuery, setSpeciesQuery] = useState('');
   const [selectedSpecies, setSelectedSpecies] = useState('');
   const [filterMode, setFilterMode] = useState<'day' | 'month'>('month');
-  const [filterValue, setFilterValue] = useState(new Date().toISOString().slice(0, 7));
+  const [filterValue, setFilterValue] = useState(initialMonth ?? new Date().toISOString().slice(0, 7));
   const names = useMemo(() => speciesNames(sightings), [sightings]);
   const recent = useMemo(
-    () => [...sightings].sort((a, b) => dateKey(b).localeCompare(dateKey(a))).slice(0, 20),
+    () => [...sightings].sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 20),
     [sightings],
   );
   const matchingNames = names.filter((name) =>
@@ -111,7 +119,7 @@ export default function Dashboard({ sightings }: DashboardProps) {
           ['Total sightings', sightings.length],
           ['Species recorded', names.length],
           ['Birds observed', totalBirds],
-          ['Recent observations', recent.length],
+          ['Recent entries shown', recent.length],
         ].map(([label, value]) => (
           <div key={label} className={cardClass}>
             <p className="text-sm text-[#718077]">{label}</p>
@@ -131,7 +139,7 @@ export default function Dashboard({ sightings }: DashboardProps) {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="border-b border-[#e4e8df] text-xs uppercase tracking-wider text-[#718077]">
-                <tr><th className="pb-3 pr-4">Bird</th><th className="pb-3 pr-4">Observed</th><th className="pb-3 pr-4">Count</th><th className="pb-3">Weather</th></tr>
+                <tr><th scope="col" className="pb-3 pr-4">Bird</th><th scope="col" className="pb-3 pr-4">Observed</th><th scope="col" className="pb-3 pr-4">Count</th><th scope="col" className="pb-3">Weather</th></tr>
               </thead>
               <tbody className="divide-y divide-[#eef0ea]">
                 {recent.map((sighting) => (
@@ -175,7 +183,7 @@ export default function Dashboard({ sightings }: DashboardProps) {
           {filteredSpecies.length ? (
             <table className="w-full min-w-[520px] text-left text-sm">
               <thead className="border-b border-[#e4e8df] text-xs uppercase tracking-wider text-[#718077]">
-                <tr><th className="pb-3 pr-4">Species</th><th className="pb-3 pr-4">Scientific name</th><th className="pb-3">Birds observed</th></tr>
+                <tr><th scope="col" className="pb-3 pr-4">Species</th><th scope="col" className="pb-3 pr-4">Scientific name</th><th scope="col" className="pb-3">Birds observed</th></tr>
               </thead>
               <tbody className="divide-y divide-[#eef0ea]">
                 {filteredSpecies.map(([name, details]) => (
@@ -192,15 +200,18 @@ export default function Dashboard({ sightings }: DashboardProps) {
           <div>
             <h2 className="font-display text-3xl text-[#203c2d]">Explore a species</h2>
             <p className="mt-1 text-sm text-[#718077]">Annual patterns and conditions by species.</p>
-            <input value={speciesQuery} onChange={(event) => setSpeciesQuery(event.target.value)}
+            <label htmlFor="species-search" className="sr-only">Search saved species</label>
+            <input id="species-search" value={speciesQuery} onChange={(event) => setSpeciesQuery(event.target.value)}
               placeholder="Search species" className="mt-5 w-full rounded-lg border border-[#cfd9cf] bg-white px-3 py-2 outline-none focus:border-[#315b47] focus:ring-2 focus:ring-[#dce8dd]" />
             <div className="mt-3 max-h-64 overflow-y-auto rounded-lg border border-[#e4e8df] bg-white">
               <button type="button" onClick={() => setSelectedSpecies(ALL_SPECIES)}
+                aria-pressed={selectedSpecies === ALL_SPECIES}
                 className={'block w-full border-b border-[#eef0ea] px-3 py-2 text-left text-sm hover:bg-[#eef4ed] ' + (selectedSpecies === ALL_SPECIES ? 'bg-[#eef4ed] font-medium text-[#315b47]' : '')}>
                 All species
               </button>
               {matchingNames.map((name) => (
                 <button key={name} type="button" onClick={() => setSelectedSpecies(name)}
+                  aria-pressed={name === selectedSpecies}
                   className={'block w-full border-b border-[#eef0ea] px-3 py-2 text-left text-sm last:border-0 hover:bg-[#eef4ed] ' + (name === selectedSpecies ? 'bg-[#eef4ed] font-medium text-[#315b47]' : '')}>
                   {name}
                 </button>
@@ -221,13 +232,14 @@ export default function Dashboard({ sightings }: DashboardProps) {
 
 function SpeciesDetail({ species, sightings }: { species: string; sightings: Sighting[] }) {
   const [year, setYear] = useState(new Date().getFullYear());
+  const [calendarView, setCalendarView] = useState<'year' | 'season' | 'month'>('year');
+  const [calendarPeriod, setCalendarPeriod] = useState('spring');
   const calendar = new Map<string, number>();
   sightings
     .filter((sighting) => dateKey(sighting).startsWith(String(year)))
     .forEach((sighting) => {
       calendar.set(dateKey(sighting), (calendar.get(dateKey(sighting)) ?? 0) + sighting.count);
     });
-  const total = sightings.reduce((sum, sighting) => sum + sighting.count, 0);
   const temperatures = sightings.map((sighting) => sighting.weather.temp);
   const timeBuckets = [0, 0, 0, 0];
   sightings.forEach((sighting) => {
@@ -239,6 +251,25 @@ function SpeciesDetail({ species, sightings }: { species: string; sightings: Sig
       .reduce((sum, sighting) => sum + sighting.count, 0),
   );
   const years = [...new Set([new Date().getFullYear(), ...sightings.map((sighting) => Number(sighting.timestamp.slice(0, 4)))])].sort((a, b) => b - a);
+  const calendarMonths =
+    calendarView === 'year'
+      ? Array.from({ length: 12 }, (_, month) => month)
+      : calendarView === 'season'
+        ? seasonMonths[calendarPeriod]
+        : [Number(calendarPeriod)];
+  const calendarGridClass = calendarView === 'year'
+    ? 'grid-cols-6 sm:grid-cols-12'
+    : calendarMonths.length === 1
+      ? 'grid-cols-1 sm:grid-cols-1'
+      : 'grid-cols-1 sm:grid-cols-3';
+  const dayGridClass = calendarView === 'year' ? 'grid-cols-4' : 'grid-cols-7';
+  const rangeSightings = sightings.filter((sighting) => {
+    const sightingDate = dateKey(sighting);
+    const sightingMonth = Number(sightingDate.slice(5, 7)) - 1;
+    return sightingDate.startsWith(String(year)) && calendarMonths.includes(sightingMonth);
+  });
+  const rangeBirdCount = rangeSightings.reduce((sum, sighting) => sum + sighting.count, 0);
+  const rangeTemperatures = rangeSightings.map((sighting) => sighting.weather.temp);
 
   return (
     <div>
@@ -250,26 +281,69 @@ function SpeciesDetail({ species, sightings }: { species: string; sightings: Sig
           </select>
         </label>
       </div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-3">
-        <Stat label="Birds observed" value={String(total)} />
-        <Stat label="Sightings" value={String(sightings.length)} />
-        <Stat label="Average temperature" value={formatNumber(average(temperatures)) + '°F'} />
+      <p className="mt-5 text-xs text-[#718077]">Stats reflect the selected calendar range.</p>
+      <div className="mt-2 grid gap-3 sm:grid-cols-3">
+        <Stat label="Birds observed" value={String(rangeBirdCount)} />
+        <Stat label="Sightings" value={String(rangeSightings.length)} />
+        <Stat label="Average temperature" value={rangeTemperatures.length ? formatNumber(average(rangeTemperatures)) + '°F' : '—'} />
       </div>
       <div className="mt-6">
-        <p className="mb-2 text-sm font-medium">Observation calendar</p>
-        <div className="grid grid-cols-6 gap-1 sm:grid-cols-12">
-          {Array.from({ length: 12 }, (_, month) => (
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <p className="text-sm font-medium">Observation calendar</p>
+          <div className="flex flex-wrap gap-2 text-sm">
+            <label className="flex items-center gap-2">
+              Range
+              <select value={calendarView} onChange={(event) => {
+                const nextView = event.target.value as 'year' | 'season' | 'month';
+                setCalendarView(nextView);
+                if (nextView === 'season' && !seasonMonths[calendarPeriod]) setCalendarPeriod('spring');
+                if (nextView === 'month' && Number.isNaN(Number(calendarPeriod))) setCalendarPeriod('0');
+              }} className="rounded-lg border border-[#cfd9cf] bg-white px-2 py-1">
+                <option value="year">Full year</option>
+                <option value="season">Season</option>
+                <option value="month">Month</option>
+              </select>
+            </label>
+            {calendarView === 'season' && (
+              <label className="flex items-center gap-2">
+                Season
+                <select value={calendarPeriod} onChange={(event) => setCalendarPeriod(event.target.value)} className="rounded-lg border border-[#cfd9cf] bg-white px-2 py-1">
+                  <option value="spring">Spring</option>
+                  <option value="summer">Summer</option>
+                  <option value="fall">Fall</option>
+                  <option value="winter">Winter</option>
+                </select>
+              </label>
+            )}
+            {calendarView === 'month' && (
+              <label className="flex items-center gap-2">
+                Month
+                <select value={calendarPeriod} onChange={(event) => setCalendarPeriod(event.target.value)} className="rounded-lg border border-[#cfd9cf] bg-white px-2 py-1">
+                  {Array.from({ length: 12 }, (_, month) => <option key={month} value={String(month)}>{monthName(month)}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+        </div>
+        <div className={'grid gap-3 ' + calendarGridClass}>
+          {calendarMonths.map((month) => (
             <div key={month} className="space-y-1">
               <p className="text-center text-[10px] text-[#718077]">{monthName(month).slice(0, 3)}</p>
-              <div className="grid grid-cols-4 gap-0.5">
+              <div className={'grid gap-0.5 ' + dayGridClass}>
                 {Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, day) => {
                   const count = calendar.get(year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day + 1).padStart(2, '0')) ?? 0;
-                  return <div key={day} title={count ? (day + 1) + ' ' + monthName(month) + ': ' + count + ' birds' : undefined} className={'aspect-square rounded-sm ' + (count ? count > 3 ? 'bg-[#315b47]' : 'bg-[#9fbea5]' : 'bg-[#e8eee7]')} />;
+                  const label = count
+                    ? (day + 1) + ' ' + monthName(month) + ': ' + count + ' birds'
+                    : 'No observations on ' + (day + 1) + ' ' + monthName(month);
+                  return <div key={day} role="img" aria-label={label} title={count ? label : undefined} className={'aspect-square rounded-sm ' + (count ? count > 3 ? 'bg-[#315b47]' : 'bg-[#9fbea5]' : 'bg-[#e8eee7]')} />;
                 })}
               </div>
             </div>
           ))}
         </div>
+        <p className="mt-2 text-xs text-[#718077]">
+          Lighter cells indicate 1–3 birds; darker cells indicate more than 3. Empty cells indicate no recorded observations.
+        </p>
       </div>
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <TrendBars title="Birds observed by month" labels={Array.from({ length: 12 }, (_, month) => monthName(month).slice(0, 3))} values={monthlyCounts} />
@@ -283,6 +357,9 @@ function SpeciesDetail({ species, sightings }: { species: string; sightings: Sig
       </h4>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full min-w-[560px] text-left text-sm">
+          <thead className="sr-only">
+            <tr><th scope="col">Observed</th><th scope="col">Count</th><th scope="col">Details</th></tr>
+          </thead>
           <tbody className="divide-y divide-[#eef0ea]">
             {[...sightings].sort((a, b) => dateKey(b).localeCompare(dateKey(a))).map((sighting) => (
               <tr key={String(sighting.id)}><td className="py-2 pr-4">{displayDate(sighting)}</td><td className="py-2 pr-4">{sighting.count} birds</td><td className="py-2">{formatNumber(sighting.weather.temp)}°F · {sighting.notes || 'No notes'}</td></tr>
@@ -300,5 +377,5 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function TrendBars({ title, labels, values }: { title: string; labels: string[]; values: number[] }) {
   const maximum = Math.max(...values, 1);
-  return <div><p className="mb-2 text-sm font-medium">{title}</p><div className="flex h-28 items-end gap-1">{values.map((value, index) => <div key={labels[index]} className="group flex h-full flex-1 flex-col justify-end"><div title={labels[index] + ': ' + value} className="w-full rounded-t bg-[#7fa287] transition group-hover:bg-[#315b47]" style={{ height: (value / maximum) * 100 + '%' }} /><span className="mt-1 truncate text-center text-[9px] text-[#718077]">{labels[index]}</span></div>)}</div></div>;
+  return <div><p className="mb-2 text-sm font-medium">{title}</p><div className="flex h-28 items-end gap-1">{values.map((value, index) => <div key={labels[index]} className="group flex h-full flex-1 flex-col justify-end"><div role="img" aria-label={labels[index] + ': ' + value + ' birds'} title={labels[index] + ': ' + value} className="w-full rounded-t bg-[#7fa287] transition group-hover:bg-[#315b47]" style={{ height: (value / maximum) * 100 + '%' }} /><span className="mt-1 truncate text-center text-[9px] text-[#718077]">{labels[index]}</span></div>)}</div></div>;
 }

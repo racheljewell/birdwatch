@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getData } from '../../lib/storage';
+import { formatDateTimeLocal, getConfiguredTimezone } from '../../lib/time';
 import Dashboard from './dashboard';
 
 export default async function DashboardPage() {
@@ -27,7 +28,10 @@ export default async function DashboardPage() {
             Log a sighting
           </Link>
         </header>
-        <Dashboard sightings={sightings} />
+        <Dashboard
+          sightings={sightings}
+          initialMonth={formatDateTimeLocal(new Date(), getConfiguredTimezone()).slice(0, 7)}
+        />
         <footer className="border-t border-[#ded5c5] pt-5 text-xs leading-5 text-[#718077]">
           Bird taxonomy by the Cornell Lab of Ornithology via eBird. Weather data by Open-Meteo.com.
         </footer>

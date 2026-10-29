@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { birdFormSchema } from '../lib/schemas';
 import { localDateTimeToUtc, getConfiguredTimezone } from '../lib/time';
 import { saveSighting } from '../lib/storage';
@@ -56,6 +57,8 @@ export async function createBirdEntry(
       weather,
       notes: result.data.notes,
     });
+    revalidatePath('/');
+    revalidatePath('/dashboard');
 
     return { status: 'success', message: 'Bird entry saved.' };
   } catch (error) {

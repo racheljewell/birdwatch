@@ -1,8 +1,20 @@
 import EntryForm from './entryForm';
 import { formatDateTimeLocal, getConfiguredTimezone } from '../lib/time';
 import Link from 'next/link';
+import { getData } from '../lib/storage';
 
-export default function Home() {
+export default async function Home() {
+  const today = formatDateTimeLocal(new Date(), getConfiguredTimezone()).slice(0, 10);
+  const todaySightings = await getData();
+  const todayBirds = [...todaySightings
+    .filter((sighting) => sighting.timestamp.startsWith(today))
+    .reduce((birds, sighting) => {
+      birds.set(sighting.commonName, (birds.get(sighting.commonName) ?? 0) + sighting.count);
+      return birds;
+    }, new Map<string, number>())]
+    .map(([commonName, count]) => ({ commonName, count }))
+    .sort((first, second) => first.commonName.localeCompare(second.commonName));
+
   return (
     <main className="min-h-screen bg-[#f3eee4] px-5 py-10 font-sans text-[#26352e] sm:px-8 sm:py-16">
       <div className="mx-auto flex max-w-xl flex-col gap-8 rounded-[2rem] border border-[#ded5c5] bg-[#fffdf8] p-6 shadow-[0_20px_60px_rgba(93,72,43,0.1)] sm:p-10">
@@ -39,6 +51,7 @@ export default function Home() {
         </Link>
         <EntryForm
           initialTimestamp={formatDateTimeLocal(new Date(), getConfiguredTimezone())}
+          todayBirds={todayBirds}
         />
         <p className="border-t border-[#e4e8df] pt-5 text-xs leading-5 text-[#718077]">
           Bird taxonomy by{' '}

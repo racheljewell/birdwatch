@@ -12,6 +12,7 @@ Birdwatch is a small Next.js app for recording and exploring bird sightings. The
   - Defaults the sighting timestamp to the current local time, while allowing it to be changed.
   - Fetches hourly weather for a fixed location and the selected timestamp.
   - Stores sightings in a local data.json file with atomic writes and Zod validation.
+  - Provides a sidebar with today's species totals and an action to start another sighting for a bird.
 
 ## Requirements
 
@@ -85,11 +86,11 @@ The app currently writes local sightings to data.json. The file is created when 
 
 The repository also includes [sample.json](./sample.json), an illustrative year of sightings for previewing the dashboard at /dashboard/sample. It is not loaded automatically; copy it to data.json only if you want to replace your local data with the sample records.
 
-The form records both the entered local timestamp and an ISO UTC timestamp, along with the configured IANA timezone. This preserves the intended observation time across daylight-saving changes and future migrations.
+The form records both the entered local timestamp and an ISO UTC timestamp, along with the configured IANA timezone. This preserves the intended observation time across daylight-saving changes and future migrations. The “Birds seen today” list uses that configured timezone.
 
 Bird suggestions use the fixed weather location as their geographic reference. Locally observed species are ranked first using EBIRD_RADIUS_KM and EBIRD_LOOKBACK_DAYS. The full eBird taxonomy remains available as a fallback so unusual sightings are not blocked.
 
-The dashboard is available at /dashboard, with navigation links between the dashboard and sighting form. A sample version using sample.json is available at /dashboard/sample. Species trend charts summarize your saved observations only; they do not query eBird. The calendar shows observation days for a selected year, while monthly and time-of-day charts show total birds observed. Weather summaries describe observed conditions and should not be interpreted as causal analysis.
+The dashboard is available at /dashboard, with navigation links between the dashboard and sighting form. A sample version using sample.json is available at /dashboard/sample. Species trend charts summarize your saved observations only; they do not query eBird. The calendar can be viewed as a full year, season, or individual month, and the species summary statistics update to match the selected range. Monthly and time-of-day charts show total birds observed. Weather summaries describe observed conditions and should not be interpreted as causal analysis.
 
 ## Data sources and attribution
 
