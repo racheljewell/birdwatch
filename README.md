@@ -1,36 +1,107 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Birdwatch
 
-## Getting Started
+Birdwatch is a small Next.js app for recording bird sightings. The form:
 
-First, run the development server:
+- Suggests locally reported bird names first, followed by the broader eBird taxonomy, as you type.
+- Validates the selected common name against eBird.
+- Saves the eBird scientific name and family automatically.
+- Defaults the sighting timestamp to the current local time, while allowing it to be changed.
+- Fetches hourly weather for a fixed location and the selected timestamp.
+- Stores sightings in a local data.json file with atomic writes and Zod validation.
 
-```bash
+## Requirements
+
+- Node.js 20.9 or newer
+- An eBird API key
+
+Open-Meteo does not require an API key for its free, non-commercial API.
+
+## Configuration
+
+Create a .env file in the project root:
+
+~~~
+EBIRD_API_KEY=your_ebird_api_key
+WEATHER_LATITUDE=39.7392
+WEATHER_LONGITUDE=-104.9903
+WEATHER_TIMEZONE=America/Denver
+EBIRD_RADIUS_KM=50
+EBIRD_LOOKBACK_DAYS=30
+~~~
+
+Use decimal-degree coordinates:
+
+- Latitude: north is positive, south is negative.
+- Longitude: east is positive, west is negative.
+- WEATHER_TIMEZONE is optional, but an IANA timezone such as America/Chicago is recommended. The form's default timestamp and manually entered timestamps use this configured location timezone.
+- EBIRD_RADIUS_KM controls how far from the fixed location local eBird suggestions may be found. The eBird API supports up to 50 km for this search.
+- EBIRD_LOOKBACK_DAYS controls how far back eBird observations are considered for local suggestions. The eBird API supports up to 30 days for this search.
+
+Keep .env private. Never prefix these variables with NEXT_PUBLIC_, since the eBird key must remain server-side.
+
+## Run locally
+
+Install dependencies and start the development server:
+
+~~~
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+~~~
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+To check the project:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+~~~
+npm run lint
+npm test
+npx tsc --noEmit
+npm run build
+~~~
 
-## Learn More
+The production build verifies the optimized bundle. External API requests happen at runtime, when autocomplete is used or a sighting is entered.
 
-To learn more about Next.js, take a look at the following resources:
+## Tests
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Run the unit test suite with:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+~~~
+npm test
+~~~
 
-## Deploy on Vercel
+The tests cover the Zod validation contracts, legacy sighting defaults, configured-timezone formatting, winter UTC conversion, and daylight-saving-time conversion. API calls and browser interactions are intentionally kept outside this unit-test suite.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Data and weather behavior
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Each saved sighting contains the bird’s eBird taxonomy data, timestamp, notes, and a weather snapshot. Weather values are stored in Fahrenheit and miles per hour.
+
+Historical timestamps use Open-Meteo’s archive data. Current and future timestamps use its forecast endpoint. If weather cannot be retrieved for the selected timestamp, the sighting is not saved.
+
+The app currently writes local sightings to data.json. The file is created when the first sighting is saved and is ignored by Git because it contains local observation data. This storage is appropriate for a single-user local app; use a database before deploying for multiple users or concurrent writes.
+
+The form records both the entered local timestamp and an ISO UTC timestamp, along with the configured IANA timezone. This preserves the intended observation time across daylight-saving changes and future migrations.
+
+Bird suggestions use the fixed weather location as their geographic reference. Locally observed species are ranked first using EBIRD_RADIUS_KM and EBIRD_LOOKBACK_DAYS. The full eBird taxonomy remains available as a fallback so unusual sightings are not blocked.
+
+## Data sources and attribution
+
+Bird taxonomy data is retrieved from the [eBird API](https://support.ebird.org/en/support/solutions/articles/48000837816-the-ebird-taxonomy), provided by the Cornell Lab of Ornithology. eBird requires a personal API key for API requests; see [eBird data access information](https://support.ebird.org/en/support/solutions/articles/48000838205-download-ebird-data).
+
+Weather data is provided by [Open-Meteo](https://open-meteo.com/), using weather models from national meteorological services. Open-Meteo’s free API is intended for non-commercial use, is limited to 10,000 requests per day, and requires attribution under its [CC BY 4.0 terms](https://open-meteo.com/en/terms).
+
+The app displays:
+
+> Weather data by Open-Meteo.com
+
+## Project structure
+
+- app/page.tsx — main page.
+- app/entryForm.tsx — client-side sighting form and autocomplete.
+- app/actions.ts — server-side form validation and saving.
+- app/ebird.ts — server-side eBird taxonomy integration.
+- app/weather.ts — server-side Open-Meteo integration.
+- lib/schemas.ts — shared Zod schemas and inferred types.
+- lib/storage.ts — validated, atomic local JSON persistence.
+- lib/time.ts — timezone-aware timestamp helpers.
+- app/data.ts — compatibility exports for local storage.
+- app/api/birds/route.ts — autocomplete endpoint.
