@@ -30,6 +30,7 @@ export default async function DashboardPage() {
         </header>
         <Dashboard
           sightings={sightings}
+          today={formatDateTimeLocal(new Date(), getConfiguredTimezone()).slice(0, 10)}
           initialMonth={formatDateTimeLocal(new Date(), getConfiguredTimezone()).slice(0, 7)}
         />
         <footer className="border-t border-[#ded5c5] pt-5 text-xs leading-5 text-[#718077]">

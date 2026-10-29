@@ -5,6 +5,10 @@ import Dashboard from '../dashboard';
 
 export default function SampleDashboardPage() {
   const sightings = sightingsSchema.parse(sampleData);
+  const latestSampleDate = sightings.reduce(
+    (latest, sighting) => sighting.timestamp > latest ? sighting.timestamp : latest,
+    sightings[0]?.timestamp ?? new Date().toISOString(),
+  );
 
   return (
     <main className="min-h-screen bg-[#f3eee4] px-8 py-10 font-sans text-[#26352e] lg:px-12">
@@ -36,7 +40,12 @@ export default function SampleDashboardPage() {
             </Link>
           </div>
         </header>
-        <Dashboard sightings={sightings} />
+        <Dashboard
+          sightings={sightings}
+          today={latestSampleDate.slice(0, 10)}
+          initialMonth={latestSampleDate.slice(0, 7)}
+          editable={false}
+        />
       </div>
     </main>
   );

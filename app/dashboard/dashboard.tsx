@@ -1,12 +1,14 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import type { Sighting } from '../../lib/schemas';
+import { useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { deleteBirdEntry, updateBirdEntry } from '../actions';
+import { tagOptions, type Sighting } from '../../lib/schemas';
 
-type DashboardProps = { sightings: Sighting[]; initialMonth?: string };
+type DashboardProps = { sightings: Sighting[]; initialMonth?: string; today?: string; editable?: boolean };
 const ALL_SPECIES = '__all__';
 
-const cardClass = 'rounded-2xl border border-[#ded5c5] bg-[#fffdf8] p-6 shadow-[0_12px_35px_rgba(93,72,43,0.07)]';
+const cardClass = 'rounded-2xl border border-[#cfc4b2] bg-[#fffdf8] p-6 shadow-[0_12px_35px_rgba(93,72,43,0.07)]';
 
 function dateKey(sighting: Sighting) {
   return sighting.timestamp.slice(0, 10);
@@ -70,34 +72,68 @@ function speciesNames(sightings: Sighting[]) {
   return [...new Set(sightings.map((sighting) => sighting.commonName))].sort();
 }
 
-export default function Dashboard({ sightings, initialMonth }: DashboardProps) {
+export default function Dashboard({ sightings, initialMonth, today, editable = true }: DashboardProps) {
   const [speciesQuery, setSpeciesQuery] = useState('');
   const [selectedSpecies, setSelectedSpecies] = useState('');
   const [filterMode, setFilterMode] = useState<'day' | 'month'>('month');
   const [filterValue, setFilterValue] = useState(initialMonth ?? new Date().toISOString().slice(0, 7));
-  const names = useMemo(() => speciesNames(sightings), [sightings]);
-  const recent = useMemo(
-    () => [...sightings].sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 20),
+  const [dateScope, setDateScope] = useState<'all' | '30-days' | 'year'>('all');
+  const [familyFilter, setFamilyFilter] = useState('all');
+  const [tagFilter, setTagFilter] = useState('all');
+  const currentDate = today ?? new Date().toISOString().slice(0, 10);
+  const recentCutoff = useMemo(() => {
+    const currentDate = today ?? new Date().toISOString().slice(0, 10);
+    const [year, month, day] = currentDate.split('-').map(Number);
+    const cutoff = new Date(Date.UTC(year, month - 1, day));
+    cutoff.setUTCDate(cutoff.getUTCDate() - 29);
+    return cutoff.toISOString().slice(0, 10);
+  }, [today]);
+  const families = useMemo(
+    () => [...new Set(sightings.map((sighting) => sighting.family))].sort(),
     [sightings],
+  );
+  const scopedSightings = useMemo(() => {
+    const startDate = dateScope === '30-days'
+      ? recentCutoff
+      : dateScope === 'year'
+        ? currentDate.slice(0, 4) + '-01-01'
+        : '';
+    return sightings.filter((sighting) => {
+      const matchesDate = !startDate || (dateKey(sighting) >= startDate && dateKey(sighting) <= currentDate);
+      const matchesFamily = familyFilter === 'all' || sighting.family === familyFilter;
+      const matchesTag = tagFilter === 'all' || sighting.tags.includes(tagFilter);
+      return matchesDate && matchesFamily && matchesTag;
+    });
+  }, [currentDate, dateScope, familyFilter, recentCutoff, sightings, tagFilter]);
+  const names = useMemo(() => speciesNames(scopedSightings), [scopedSightings]);
+  const recent = useMemo(
+    () => [...scopedSightings]
+      .filter((sighting) => {
+        const date = dateKey(sighting);
+        const currentDate = today ?? new Date().toISOString().slice(0, 10);
+        return date >= recentCutoff && date <= currentDate;
+      })
+      .sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
+    [recentCutoff, scopedSightings, today],
   );
   const matchingNames = names.filter((name) =>
     name.toLocaleLowerCase().includes(speciesQuery.trim().toLocaleLowerCase()),
   );
   const selectedSightings = useMemo(
     () => selectedSpecies === ALL_SPECIES
-      ? sightings
+      ? scopedSightings
       : selectedSpecies
-        ? sightings.filter((sighting) => sighting.commonName === selectedSpecies)
+        ? scopedSightings.filter((sighting) => sighting.commonName === selectedSpecies)
         : [],
-    [selectedSpecies, sightings],
+    [selectedSpecies, scopedSightings],
   );
   const filteredSightings = useMemo(
-    () => sightings.filter((sighting) =>
+    () => scopedSightings.filter((sighting) =>
       filterMode === 'day'
         ? dateKey(sighting) === filterValue
         : dateKey(sighting).startsWith(filterValue),
     ),
-    [filterMode, filterValue, sightings],
+    [filterMode, filterValue, scopedSightings],
   );
   const filteredSpecies = useMemo(() => {
     const grouped = new Map<string, { scientificName: string; count: number }>();
@@ -110,13 +146,13 @@ export default function Dashboard({ sightings, initialMonth }: DashboardProps) {
     });
     return [...grouped.entries()].sort((a, b) => b[1].count - a[1].count);
   }, [filteredSightings]);
-  const totalBirds = sightings.reduce((sum, sighting) => sum + sighting.count, 0);
+  const totalBirds = scopedSightings.reduce((sum, sighting) => sum + sighting.count, 0);
 
   return (
     <>
       <section className="grid gap-4 md:grid-cols-4">
         {[
-          ['Total sightings', sightings.length],
+          ['Total sightings', scopedSightings.length],
           ['Species recorded', names.length],
           ['Birds observed', totalBirds],
           ['Recent entries shown', recent.length],
@@ -129,6 +165,42 @@ export default function Dashboard({ sightings, initialMonth }: DashboardProps) {
       </section>
 
       <section className={cardClass}>
+        <div className="flex flex-wrap items-end gap-4">
+          <label className="flex flex-col gap-2 text-sm font-medium">
+            Date range
+            <select value={dateScope} onChange={(event) => setDateScope(event.target.value as 'all' | '30-days' | 'year')} className="rounded-lg border border-[#cfd9cf] bg-white px-3 py-2">
+              <option value="all">All time</option>
+              <option value="30-days">Last 30 days</option>
+              <option value="year">This year</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-2 text-sm font-medium">
+            Family
+            <select value={familyFilter} onChange={(event) => setFamilyFilter(event.target.value)} className="rounded-lg border border-[#cfd9cf] bg-white px-3 py-2">
+              <option value="all">All families</option>
+              {families.map((family) => <option key={family}>{family}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-2 text-sm font-medium">
+            Tag
+            <select value={tagFilter} onChange={(event) => setTagFilter(event.target.value)} className="rounded-lg border border-[#cfd9cf] bg-white px-3 py-2">
+              <option value="all">All tags</option>
+              {tagOptions.map((tag) => <option key={tag}>{tag}</option>)}
+            </select>
+          </label>
+          {(dateScope !== 'all' || familyFilter !== 'all' || tagFilter !== 'all') && (
+            <button type="button" onClick={() => {
+              setDateScope('all');
+              setFamilyFilter('all');
+              setTagFilter('all');
+            }} className="rounded-full border border-[#cfd9cf] px-4 py-2 text-sm font-medium text-[#315b47] hover:bg-[#eef4ed]">
+              Clear filters
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className={cardClass}>
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="font-display text-3xl text-[#203c2d]">Recent sightings</h2>
@@ -137,9 +209,9 @@ export default function Dashboard({ sightings, initialMonth }: DashboardProps) {
         </div>
         {recent.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="border-b border-[#e4e8df] text-xs uppercase tracking-wider text-[#718077]">
-                <tr><th scope="col" className="pb-3 pr-4">Bird</th><th scope="col" className="pb-3 pr-4">Observed</th><th scope="col" className="pb-3 pr-4">Count</th><th scope="col" className="pb-3">Weather</th></tr>
+                <tr><th scope="col" className="pb-3 pr-4">Bird</th><th scope="col" className="pb-3 pr-4">Observed</th><th scope="col" className="pb-3 pr-4">Count</th><th scope="col" className="pb-3 pr-4">Weather</th>{editable && <th scope="col" className="pb-3">Actions</th>}</tr>
               </thead>
               <tbody className="divide-y divide-[#eef0ea]">
                 {recent.map((sighting) => (
@@ -153,12 +225,13 @@ export default function Dashboard({ sightings, initialMonth }: DashboardProps) {
                       </span>
                       {formatNumber(sighting.weather.temp)}°F · {formatNumber(sighting.weather.windSpeed)} mph {windDirectionLabel(sighting.weather.windDirection)} wind
                     </td>
+                    <td className="py-3">{editable && <SightingActions sighting={sighting} />}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : <p className="text-sm text-[#718077]">No sightings have been recorded yet.</p>}
+        ) : <p className="text-sm text-[#718077]">No sightings match the current filters.</p>}
       </section>
 
       <section className={cardClass}>
@@ -210,16 +283,18 @@ export default function Dashboard({ sightings, initialMonth }: DashboardProps) {
                 All species
               </button>
               {matchingNames.map((name) => (
-                <button key={name} type="button" onClick={() => setSelectedSpecies(name)}
-                  aria-pressed={name === selectedSpecies}
-                  className={'block w-full border-b border-[#eef0ea] px-3 py-2 text-left text-sm last:border-0 hover:bg-[#eef4ed] ' + (name === selectedSpecies ? 'bg-[#eef4ed] font-medium text-[#315b47]' : '')}>
-                  {name}
-                </button>
+                <div key={name} className="border-b border-[#eef0ea] last:border-0">
+                  <button type="button" onClick={() => setSelectedSpecies(name)}
+                    aria-pressed={name === selectedSpecies}
+                    className={'block w-full px-3 py-2 text-left text-sm hover:bg-[#eef4ed] ' + (name === selectedSpecies ? 'bg-[#eef4ed] font-medium text-[#315b47]' : '')}>
+                    {name}
+                  </button>
+                </div>
               ))}
               {!matchingNames.length && <p className="px-3 py-3 text-sm text-[#718077]">No matching species.</p>}
             </div>
           </div>
-          {selectedSpecies ? <SpeciesDetail species={selectedSpecies} sightings={selectedSightings} /> : (
+          {selectedSpecies ? <SpeciesDetail species={selectedSpecies} sightings={selectedSightings} editable={editable} /> : (
             <div className="flex min-h-48 items-center justify-center rounded-xl bg-[#f5f7f1] p-6 text-center text-sm text-[#718077]">
               Select a species to see its year-long pattern and trends.
             </div>
@@ -230,7 +305,7 @@ export default function Dashboard({ sightings, initialMonth }: DashboardProps) {
   );
 }
 
-function SpeciesDetail({ species, sightings }: { species: string; sightings: Sighting[] }) {
+function SpeciesDetail({ species, sightings, editable }: { species: string; sightings: Sighting[]; editable: boolean }) {
   const [year, setYear] = useState(new Date().getFullYear());
   const [calendarView, setCalendarView] = useState<'year' | 'season' | 'month'>('year');
   const [calendarPeriod, setCalendarPeriod] = useState('spring');
@@ -355,18 +430,58 @@ function SpeciesDetail({ species, sightings }: { species: string; sightings: Sig
       <h4 className="mt-6 font-medium text-[#203c2d]">
         {species === ALL_SPECIES ? 'All sightings' : 'All sightings of ' + species}
       </h4>
-      <div className="mt-2 overflow-x-auto">
+      <div className="mt-2 max-h-72 overflow-auto">
         <table className="w-full min-w-[560px] text-left text-sm">
           <thead className="sr-only">
-            <tr><th scope="col">Observed</th><th scope="col">Count</th><th scope="col">Details</th></tr>
+            <tr><th scope="col">Observed</th><th scope="col">Count</th><th scope="col">Details</th>{editable && <th scope="col">Actions</th>}</tr>
           </thead>
           <tbody className="divide-y divide-[#eef0ea]">
             {[...sightings].sort((a, b) => dateKey(b).localeCompare(dateKey(a))).map((sighting) => (
-              <tr key={String(sighting.id)}><td className="py-2 pr-4">{displayDate(sighting)}</td><td className="py-2 pr-4">{sighting.count} birds</td><td className="py-2">{formatNumber(sighting.weather.temp)}°F · {sighting.notes || 'No notes'}</td></tr>
+              <tr key={String(sighting.id)}><td className="py-2 pr-4">{displayDate(sighting)}</td><td className="py-2 pr-4">{sighting.count} birds</td><td className="py-2 pr-4">{formatNumber(sighting.weather.temp)}°F · {sighting.notes || 'No notes'}</td><td className="py-2">{editable && <SightingActions sighting={sighting} />}</td></tr>
             ))}
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+function SightingActions({ sighting }: { sighting: Sighting }) {
+  const router = useRouter();
+  const [message, setMessage] = useState('');
+  const editDetailsRef = useRef<HTMLDetailsElement>(null);
+
+  return (
+    <div className="flex items-start gap-2">
+      <details ref={editDetailsRef} className="relative">
+        <summary aria-label="Edit sighting" className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#cfd9cf] px-3 py-1 text-xs font-medium text-[#315b47] hover:bg-[#eef4ed]">
+          <span aria-hidden="true" className="inline-flex h-4 w-4 items-center justify-center">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+          </span>
+          Edit
+        </summary>
+        <form action={async (formData) => {
+          const result = await updateBirdEntry(formData);
+          setMessage(result.success ? 'Saved' : 'Could not save');
+          if (result.success) {
+            editDetailsRef.current?.removeAttribute('open');
+            router.refresh();
+          }
+        }} className="absolute right-0 z-20 mt-2 w-72 rounded-xl border border-[#cfc4b2] bg-[#fffdf8] p-4 text-left shadow-xl">
+          <input type="hidden" name="id" value={String(sighting.id)} />
+          <label className="block text-xs font-medium">Birds observed<input name="count" type="number" min="1" defaultValue={sighting.count} className="mt-1 w-full rounded-lg border border-[#cfd9cf] bg-white px-2 py-1 text-sm" /></label>
+          <label className="mt-3 block text-xs font-medium">Field notes<textarea name="notes" defaultValue={sighting.notes ?? ''} rows={2} className="mt-1 w-full rounded-lg border border-[#cfd9cf] bg-white px-2 py-1 text-sm" /></label>
+          <fieldset className="mt-3"><legend className="text-xs font-medium">Tags</legend><div className="mt-1 grid grid-cols-2 gap-1">{tagOptions.map((tag) => <label key={tag} className="flex items-center gap-1 text-xs"><input type="checkbox" name="tags" value={tag} defaultChecked={sighting.tags.includes(tag)} />{tag}</label>)}</div></fieldset>
+          <button type="submit" className="mt-4 rounded-full bg-[#315b47] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#203c2d]">Save changes</button>
+          {message && <p className="mt-2 text-xs text-[#53635a]" aria-live="polite">{message}</p>}
+        </form>
+      </details>
+      <form action={deleteBirdEntry} onSubmit={(event) => { if (!window.confirm('Delete this sighting?')) event.preventDefault(); }}>
+        <input type="hidden" name="id" value={String(sighting.id)} />
+        <button type="submit" aria-label={'Delete ' + sighting.commonName + ' sighting'} className="rounded-full border border-[#d9b8ae] px-3 py-1 text-xs font-medium text-[#914f43] hover:bg-[#fff0ed]">Delete</button>
+      </form>
     </div>
   );
 }

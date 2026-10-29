@@ -1,9 +1,10 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { birdFormSchema } from '../lib/schemas';
+import { z } from 'zod';
+import { birdFormSchema, sightingSchema } from '../lib/schemas';
 import { localDateTimeToUtc, getConfiguredTimezone } from '../lib/time';
-import { saveSighting } from '../lib/storage';
+import { deleteSighting, saveSighting, updateSighting } from '../lib/storage';
 import { findEBirdTaxon, EBirdServiceError } from './ebird';
 import { getWeatherForTimestamp, WeatherServiceError } from './weather';
 
@@ -22,6 +23,7 @@ export async function createBirdEntry(
     count: formData.get('count'),
     timestamp: formData.get('timestamp'),
     notes: formData.get('notes') || undefined,
+    tags: formData.getAll('tags'),
   });
 
   if (!result.success) {
@@ -56,6 +58,7 @@ export async function createBirdEntry(
       timezone,
       weather,
       notes: result.data.notes,
+      tags: result.data.tags,
     });
     revalidatePath('/');
     revalidatePath('/dashboard');
@@ -71,4 +74,36 @@ export async function createBirdEntry(
     }
     return { status: 'error', message: 'The entry could not be saved. Please try again.' };
   }
+}
+
+export async function updateBirdEntry(formData: FormData) {
+  const result = z.object({
+    id: sightingSchema.shape.id,
+    count: z.coerce.number().int().positive(),
+    notes: z.string().trim().optional(),
+    tags: z.array(z.string().trim().min(1)).max(10),
+  }).safeParse({
+    id: formData.get('id'),
+    count: formData.get('count'),
+    notes: formData.get('notes') || undefined,
+    tags: formData.getAll('tags'),
+  });
+
+  if (!result.success) return { success: false };
+  const updated = await updateSighting(result.data.id, {
+    count: result.data.count,
+    notes: result.data.notes,
+    tags: result.data.tags,
+  });
+  revalidatePath('/');
+  revalidatePath('/dashboard');
+  return { success: updated };
+}
+
+export async function deleteBirdEntry(formData: FormData) {
+  const id = formData.get('id');
+  if (typeof id !== 'string' || !id) return;
+  await deleteSighting(id);
+  revalidatePath('/');
+  revalidatePath('/dashboard');
 }

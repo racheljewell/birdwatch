@@ -6,7 +6,7 @@ import { sightingsSchema, type Sighting } from './schemas';
 
 const dataFilePath = path.join(process.cwd(), 'data.json');
 const temporaryFilePath = dataFilePath + '.tmp';
-let writeQueue = Promise.resolve();
+let writeQueue: Promise<unknown> = Promise.resolve();
 
 export async function getData() {
   try {
@@ -30,6 +30,33 @@ export async function saveSighting(sighting: Sighting) {
   const operation = writeQueue.then(async () => {
     const sightings = await getData();
     await writeSightings([...sightings, validated]);
+  });
+  writeQueue = operation.catch(() => undefined);
+  return operation;
+}
+
+export async function updateSighting(
+  id: Sighting['id'],
+  updates: Pick<Sighting, 'count' | 'notes' | 'tags'>,
+) {
+  const operation = writeQueue.then(async () => {
+    const sightings = await getData();
+    const index = sightings.findIndex((sighting) => String(sighting.id) === String(id));
+    if (index < 0) return false;
+    const updated = sightingsSchema.element.parse({ ...sightings[index], ...updates });
+    sightings[index] = updated;
+    await writeSightings(sightings);
+    return true;
+  });
+  writeQueue = operation.catch(() => undefined);
+  return operation;
+}
+
+export async function deleteSighting(id: Sighting['id']) {
+  const operation = writeQueue.then(async () => {
+    const sightings = await getData();
+    const remaining = sightings.filter((sighting) => String(sighting.id) !== String(id));
+    if (remaining.length !== sightings.length) await writeSightings(remaining);
   });
   writeQueue = operation.catch(() => undefined);
   return operation;

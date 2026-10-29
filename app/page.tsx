@@ -17,7 +17,7 @@ export default async function Home() {
 
   return (
     <main className="min-h-screen bg-[#f3eee4] px-5 py-10 font-sans text-[#26352e] sm:px-8 sm:py-16">
-      <div className="mx-auto flex max-w-xl flex-col gap-8 rounded-[2rem] border border-[#ded5c5] bg-[#fffdf8] p-6 shadow-[0_20px_60px_rgba(93,72,43,0.1)] sm:p-10">
+      <div className="mx-auto flex max-w-xl flex-col gap-8 rounded-[2rem] border border-[#cfc4b2] bg-[#fffdf8] p-6 shadow-[0_20px_60px_rgba(93,72,43,0.1)] sm:p-10">
         <div className="flex items-start gap-4">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#315b47] text-white shadow-sm">
             <svg

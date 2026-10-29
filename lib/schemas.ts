@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const tagOptions = ['Feeder', 'Yard', 'Canopy', 'Nesting', 'Migration', 'Juvenile'] as const;
+
 export const weatherDataSchema = z.object({
   temp: z.number(),
   humidity: z.number(),
@@ -19,6 +21,7 @@ export const birdFormSchema = z.object({
     message: 'Enter a valid timestamp.',
   }),
   notes: z.string().trim().optional(),
+  tags: z.array(z.string().trim().min(1)).max(10).default([]),
 });
 
 export const sightingSchema = z.object({
@@ -32,6 +35,7 @@ export const sightingSchema = z.object({
   timezone: z.string().min(1).optional(),
   weather: weatherDataSchema,
   notes: z.string().optional(),
+  tags: z.array(z.string().trim().min(1)).max(10).default([]),
 });
 
 export const sightingsSchema = z.array(sightingSchema);

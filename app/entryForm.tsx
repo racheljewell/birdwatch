@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { createBirdEntry, type FormState } from './actions';
+import { tagOptions } from '../lib/schemas';
 
 const initialState: FormState = { status: 'idle', message: '' };
 
@@ -242,6 +243,20 @@ export default function EntryForm({ initialTimestamp, todayBirds }: EntryFormPro
         <textarea name="notes" rows={4} disabled={pending}
           className="rounded-lg border border-[#cfd9cf] bg-white px-3 py-2 font-normal outline-none focus:border-[#315b47] focus:ring-2 focus:ring-[#dce8dd]" />
       </label>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-sm font-medium">Tags</legend>
+        <div className="flex flex-wrap gap-2">
+          {tagOptions.map((tag) => (
+            <label key={tag} className="cursor-pointer">
+              <input type="checkbox" name="tags" value={tag} disabled={pending} className="peer sr-only" />
+              <span className="inline-block rounded-full border border-[#cfd9cf] px-3 py-1.5 text-xs text-[#53635a] transition peer-checked:border-[#315b47] peer-checked:bg-[#eef4ed] peer-checked:text-[#315b47] peer-focus-visible:ring-2 peer-focus-visible:ring-[#dce8dd]">
+                {tag}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <p aria-live="polite" role={state.status === 'error' ? 'alert' : 'status'}
         className={state.status === 'error' ? 'text-sm text-red-600' : 'text-sm text-[#718077]'}>
