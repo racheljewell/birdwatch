@@ -1,6 +1,6 @@
 # Birdwatch
 
-Birdwatch is a small Next.js app for recording and exploring bird sightings. The app includes:
+Birdwatch is a small Next.js app for recording and exploring bird sightings.
 
 ## Screenshots
 
