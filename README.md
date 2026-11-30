@@ -2,21 +2,45 @@
 
 Birdwatch is a small Next.js app for recording and exploring bird sightings. The app includes:
 
+## Screenshots
+
+### Record a sighting
+
+![Birdwatch sighting entry form](./birdwatchform.png)
+
+The entry form supports bird autocomplete, count, timestamp, field notes, optional photo links, and observation tags.
+
+### Dashboard overview
+
+![Birdwatch dashboard with sighting information drawer](./birdwatchscreenshot.png)
+
+The dashboard provides summary cards, recent sightings, independent filters, and an information drawer for individual sightings.
+
+### Species exploration
+
+![Birdwatch species exploration with observation calendar and trends](./birdwatchcalendar.png)
+
+Species exploration includes a calendar heat map, range-aware statistics, monthly and time-of-day trends, and individual sightings.
+
+## Features
+
 - A dashboard with summary statistics and a recent-sightings table.
-- Dashboard filters for date range, bird family, and observation tags.
+- Independent summary and recent-sightings filters for bird family and observation tags, plus a summary-only date range control.
 - Species search across your saved observations, with yearly calendar and trend views.
-- Day/month browsing that summarizes species and total birds observed.
+- Day/month browsing that summarizes species and total birds observed, with clickable sortable table headers for common name, scientific name, and bird count. Species rows can be opened to show individual sightings, and longer species lists scroll within the section.
+- A daily overview that plots hourly bird counts by species when browsing a day.
 - A sighting form that:
   - Suggests locally reported bird names first, followed by the broader eBird taxonomy, as you type.
   - Validates the selected common name against eBird.
   - Saves the eBird scientific name and family automatically.
   - Defaults the sighting timestamp to the current local time, while allowing it to be changed.
   - Fetches hourly weather for a fixed location and the selected timestamp.
+  - Accepts an optional photo URL for each individual sighting.
   - Stores sightings in a local data.json file with atomic writes and Zod validation.
-  - Supports observation tags such as Feeder, Yard, Canopy, Nesting, Migration, and Juvenile.
+  - Supports observation tags such as Feeder, Fence, Tree, Ground, Bird bath, Juvenile, Male, Female, and Pair.
   - Provides a sidebar with today's species totals and an action to start another sighting for a bird.
 
-The dashboard also allows existing sightings to be edited or deleted. Editing updates the count, notes, and tags while preserving the bird identity, timestamp, and weather snapshot.
+The dashboard also allows existing sightings to be opened in an information drawer showing taxonomy, time, notes, tags, count, weather, and an optional per-sighting photo link. Photo URLs are displayed as provider-independent external links and open in a new browser tab. From that drawer, sightings can be edited or deleted. Editing updates the count, notes, tags, and photo URL while preserving the bird identity, timestamp, and weather snapshot.
 
 ## Requirements
 
@@ -36,6 +60,7 @@ WEATHER_LONGITUDE=-104.9903
 WEATHER_TIMEZONE=America/Denver
 EBIRD_RADIUS_KM=50
 EBIRD_LOOKBACK_DAYS=30
+DATA_FILE_PATH=data.json
 ~~~
 
 Use decimal-degree coordinates:
@@ -45,6 +70,7 @@ Use decimal-degree coordinates:
 - WEATHER_TIMEZONE is optional, but an IANA timezone such as America/Chicago is recommended. The form's default timestamp and manually entered timestamps use this configured location timezone.
 - EBIRD_RADIUS_KM controls how far from the fixed location local eBird suggestions may be found. The eBird API supports up to 50 km for this search.
 - EBIRD_LOOKBACK_DAYS controls how far back eBird observations are considered for local suggestions. The eBird API supports up to 30 days for this search.
+- DATA_FILE_PATH optionally selects the local JSON data file. Docker sets this to `/app/data/data.json` so the data is stored in the persistent `birdwatch-data` volume.
 
 Keep .env private. Never prefix these variables with NEXT_PUBLIC_, since the eBird key must remain server-side.
 
@@ -70,6 +96,34 @@ npm run build
 
 The production build verifies the optimized bundle. External API requests happen at runtime, when autocomplete is used or a sighting is entered.
 
+## Run with Docker
+
+Docker packages the production Next.js server and keeps sightings in a persistent named volume. Create `.env` from `.env.example`, add your eBird key and location settings, then run:
+
+~~~bash
+cp .env.example .env
+docker compose up --build -d
+~~~
+
+For a shorter startup command, make the project CLI available once from the repository directory:
+
+~~~bash
+npm link
+birdwatch start
+birdwatch stop
+~~~
+
+`birdwatch start` runs `docker compose up --build -d` from the project directory, opens the app at http://localhost:3000, and starts it in the background. Docker Desktop or the Docker daemon must be running first. The production container limits Node’s old-space heap to 512 MB and Next.js’s in-memory cache to 16 MB to keep idle memory usage bounded.
+`birdwatch stop` runs `docker compose down` and stops the app without removing the persistent data volume.
+
+Open http://localhost:3000. View container logs with `docker compose logs -f` and stop the app with `docker compose down`. The named `birdwatch-data` volume contains `data.json` and survives container rebuilds and restarts. Back it up before moving hosts or removing the volume:
+
+~~~bash
+docker compose cp birdwatch:/app/data/data.json ./data.json.backup
+~~~
+
+The Docker image runs the app as a non-root user. Keep `.env` private; it is excluded from the Docker build context and is supplied to the container at runtime. For internet access, place HTTPS authentication and a reverse proxy in front of the app rather than exposing port 3000 directly. This application is designed for one trusted user and does not currently provide user authentication.
+
 ## Tests
 
 Run the unit test suite with:
@@ -82,7 +136,7 @@ The tests cover the Zod validation contracts, legacy sighting defaults, configur
 
 ## Data and weather behavior
 
-Each saved sighting contains the bird’s eBird taxonomy data, timestamp, notes, and a weather snapshot. Weather values are stored in Fahrenheit and miles per hour; new weather snapshots also include a WMO weather code and wind direction in meteorological degrees. Older records without these fields remain valid.
+Each saved sighting contains the bird’s eBird taxonomy data, timestamp, notes, optional photo URL, and a weather snapshot. Weather values are stored in Fahrenheit and miles per hour; new weather snapshots also include a WMO weather code and wind direction in meteorological degrees. Older records without these fields remain valid. Photo URLs are stored as links rather than copied into the local data file, and are associated with individual sightings rather than species. The dashboard does not assume a particular photo provider or attempt to embed the linked page.
 
 Historical timestamps use Open-Meteo’s archive data. Current and future timestamps use its forecast endpoint. If weather cannot be retrieved for the selected timestamp, the sighting is not saved.
 
@@ -94,7 +148,9 @@ The form records both the entered local timestamp and an ISO UTC timestamp, alon
 
 Bird suggestions use the fixed weather location as their geographic reference. Locally observed species are ranked first using EBIRD_RADIUS_KM and EBIRD_LOOKBACK_DAYS. The full eBird taxonomy remains available as a fallback so unusual sightings are not blocked.
 
-The dashboard is available at /dashboard, with navigation links between the dashboard and sighting form. The recent-sightings table shows observations from the previous 30 days. Dashboard filters can narrow the summaries and exploration views by date range, family, and tag. A sample version using sample.json is available at /dashboard/sample. Species trend charts summarize your saved observations only; they do not query eBird. The calendar can be viewed as a full year, season, or individual month, and the species summary statistics update to match the selected range. Monthly and time-of-day charts show total birds observed. Weather summaries describe observed conditions and should not be interpreted as causal analysis.
+The dashboard is available at /dashboard, with navigation links between the dashboard and sighting form. The recent-sightings table shows observations from the current configured day and has independent family, tag, and row-limit controls. Summary family and tag filters apply to the summary and exploration sections; the summary date range applies only to the summary cards at the top. Browse by day or month has its own independent date and sorting controls and is not affected by the Summary filters. A sample version using sample.json is available at /dashboard/sample. Species trend charts summarize your saved observations only; they do not query eBird. The calendar can be viewed as a full year, season, or individual month, and the species summary statistics update to match the selected range. Monthly and time-of-day charts show total birds observed. Weather summaries describe observed conditions and should not be interpreted as causal analysis.
+
+The recent-sightings table defaults to 10 rows and can show 20, 50, or all rows. The observation calendar uses a continuous count gradient, marks the average number of birds on observation days, and leaves days without observations visibly empty.
 
 ## Data sources and attribution
 
@@ -121,3 +177,5 @@ The app displays:
 - lib/time.ts — timezone-aware timestamp helpers.
 - app/data.ts — compatibility exports for local storage.
 - app/api/birds/route.ts — autocomplete endpoint.
+- bin/birdwatch.js — project CLI for `birdwatch start` and `birdwatch stop`.
+- Dockerfile and compose.yaml — production Docker image and Compose configuration.

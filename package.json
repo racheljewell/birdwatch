@@ -2,6 +2,9 @@
   "name": "birdwatch",
   "version": "0.1.0",
   "private": true,
+  "bin": {
+    "birdwatch": "./bin/birdwatch.js"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",

@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { createBirdEntry, type FormState } from './actions';
 import { tagOptions } from '../lib/schemas';
+import { formatDateTimeLocal } from '../lib/time';
 
 const initialState: FormState = { status: 'idle', message: '' };
 
@@ -13,9 +14,9 @@ type BirdSuggestion = {
 };
 
 type TodayBird = { commonName: string; count: number };
-type EntryFormProps = { initialTimestamp: string; todayBirds: TodayBird[] };
+type EntryFormProps = { initialTimestamp: string; timezone: string; todayBirds: TodayBird[] };
 
-export default function EntryForm({ initialTimestamp, todayBirds }: EntryFormProps) {
+export default function EntryForm({ initialTimestamp, timezone, todayBirds }: EntryFormProps) {
   const [commonName, setCommonName] = useState('');
   const [suggestions, setSuggestions] = useState<BirdSuggestion[]>([]);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
@@ -25,6 +26,7 @@ export default function EntryForm({ initialTimestamp, todayBirds }: EntryFormPro
   const [submittedName, setSubmittedName] = useState('');
   const [countEdited, setCountEdited] = useState(false);
   const [timestampEdited, setTimestampEdited] = useState(false);
+  const [timestamp, setTimestamp] = useState(initialTimestamp);
   const [todayBirdsOpen, setTodayBirdsOpen] = useState(false);
   const comboboxRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -33,10 +35,12 @@ export default function EntryForm({ initialTimestamp, todayBirds }: EntryFormPro
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
   const drawerWasOpen = useRef(false);
   const restoreDrawerFocus = useRef(true);
+  const timestampRefreshed = useRef(false);
   const inputId = useId();
   const listboxId = inputId + '-suggestions';
   const countId = inputId + '-count';
   const timestampId = inputId + '-timestamp';
+  const photoUrlId = inputId + '-photo-url';
   const [state, formAction, pending] = useActionState(
     async (previousState: FormState, formData: FormData) => {
       setSubmittedName(String(formData.get('commonName') || ''));
@@ -46,6 +50,8 @@ export default function EntryForm({ initialTimestamp, todayBirds }: EntryFormPro
       if (result.status === 'success') {
         formRef.current?.reset();
         setCommonName('');
+        setTimestamp(formatDateTimeLocal(new Date(), timezone));
+        timestampRefreshed.current = false;
         setSuggestions([]);
         setSuggestionsOpen(false);
         setSubmittedName('');
@@ -54,6 +60,13 @@ export default function EntryForm({ initialTimestamp, todayBirds }: EntryFormPro
     },
     initialState,
   );
+
+  function refreshTimestampOnInteraction() {
+    if (!timestampRefreshed.current) {
+      setTimestamp(formatDateTimeLocal(new Date(), timezone));
+      timestampRefreshed.current = true;
+    }
+  }
   const displayedCommonNameError =
     state.errors?.commonName?.[0] && commonName === submittedName
       ? state.errors.commonName[0]
@@ -126,8 +139,19 @@ export default function EntryForm({ initialTimestamp, todayBirds }: EntryFormPro
     setHighlightedIndex(-1);
   }
 
+  function addAnotherBird(name: string) {
+    setCommonName(name);
+    setSubmittedName('');
+    setSuggestions([]);
+    setSuggestionsOpen(false);
+    setSuggestionError('');
+    setHighlightedIndex(-1);
+    restoreDrawerFocus.current = false;
+    window.requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
   return (
-    <form ref={formRef} action={formAction} aria-busy={pending} className="flex w-full max-w-xl flex-col gap-5">
+    <form ref={formRef} action={formAction} onFocusCapture={refreshTimestampOnInteraction} aria-busy={pending} className="flex w-full max-w-xl flex-col gap-5">
       <div ref={comboboxRef} className="relative">
         <label htmlFor={inputId} className="flex flex-col gap-2 text-sm font-medium">
           Common name
@@ -229,9 +253,13 @@ export default function EntryForm({ initialTimestamp, todayBirds }: EntryFormPro
 
       <label htmlFor={timestampId} className="flex flex-col gap-2 text-sm font-medium">
         Timestamp
-        <input id={timestampId} type="datetime-local" name="timestamp" defaultValue={initialTimestamp} required
+        <input id={timestampId} type="datetime-local" name="timestamp" value={timestamp} required
           disabled={pending}
-          onChange={() => setTimestampEdited(true)}
+          onChange={(event) => {
+            setTimestamp(event.target.value);
+            setTimestampEdited(true);
+            timestampRefreshed.current = true;
+          }}
           aria-invalid={Boolean(displayedTimestampError)}
           aria-describedby={displayedTimestampError ? timestampId + '-error' : undefined}
           className="rounded-lg border border-[#cfd9cf] bg-white px-3 py-2 font-normal outline-none focus:border-[#315b47] focus:ring-2 focus:ring-[#dce8dd]" />
@@ -242,6 +270,13 @@ export default function EntryForm({ initialTimestamp, todayBirds }: EntryFormPro
         Field notes
         <textarea name="notes" rows={4} disabled={pending}
           className="rounded-lg border border-[#cfd9cf] bg-white px-3 py-2 font-normal outline-none focus:border-[#315b47] focus:ring-2 focus:ring-[#dce8dd]" />
+      </label>
+
+      <label htmlFor={photoUrlId} className="flex flex-col gap-2 text-sm font-medium">
+        Photo URL <span className="font-normal text-[#718077]">(optional)</span>
+        <input id={photoUrlId} type="url" name="photoUrl" placeholder="https://…" disabled={pending}
+          className="rounded-lg border border-[#cfd9cf] bg-white px-3 py-2 font-normal outline-none focus:border-[#315b47] focus:ring-2 focus:ring-[#dce8dd]" />
+        {state.errors?.photoUrl?.[0] && <span className="text-sm font-normal text-red-600">{state.errors.photoUrl[0]}</span>}
       </label>
 
       <fieldset className="flex flex-col gap-2">
@@ -273,9 +308,15 @@ export default function EntryForm({ initialTimestamp, todayBirds }: EntryFormPro
         ref={todayBirdsButtonRef}
         aria-controls="today-birds-drawer"
         onClick={() => setTodayBirdsOpen((open) => !open)}
-        className="self-start rounded-full border border-[#cfd9cf] px-4 py-2 text-sm font-medium text-[#315b47] transition hover:bg-[#eef4ed]"
+        className="inline-flex self-start items-center gap-2 rounded-xl border-2 border-[#9fbea5] bg-[#f5f7f1] px-4 py-2.5 text-sm font-semibold text-[#315b47] shadow-sm transition hover:bg-[#eef4ed] focus:outline-none focus:ring-2 focus:ring-[#9fbea5] focus:ring-offset-2"
       >
-        Today&apos;s birds{todayBirds.length ? ' · ' + todayBirds.length : ''}
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+          <path d="M4 19V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14" />
+          <path d="M4 19c0-1.1.9-2 2-2h14" />
+          <path d="M8 7h8M8 11h6" />
+        </svg>
+        Today&apos;s birds
+        {todayBirds.length > 0 && <span className="rounded-full bg-[#7fa287] px-2 py-0.5 text-xs text-white">{todayBirds.length}</span>}
       </button>
 
       <div
@@ -318,14 +359,7 @@ export default function EntryForm({ initialTimestamp, todayBirds }: EntryFormPro
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        setCommonName(bird.commonName);
-                        setSuggestions([]);
-                        setSuggestionsOpen(false);
-                        restoreDrawerFocus.current = false;
-                        setTodayBirdsOpen(false);
-                        inputRef.current?.focus();
-                      }}
+                      onClick={() => addAnotherBird(bird.commonName)}
                       className="shrink-0 rounded-full border border-[#cfd9cf] px-3 py-1.5 text-xs font-medium text-[#315b47] transition hover:bg-[#eef4ed]"
                     >
                       Add another

@@ -31,6 +31,23 @@ describe('birdFormSchema', () => {
       );
     }
   });
+
+  it('accepts an optional http photo URL', () => {
+    const result = birdFormSchema.parse({
+      commonName: 'American Robin',
+      count: '1',
+      timestamp: '2026-10-29T12:00',
+      photoUrl: 'https://example.com/robin.jpg',
+    });
+
+    expect(result.photoUrl).toBe('https://example.com/robin.jpg');
+    expect(birdFormSchema.safeParse({
+      commonName: 'American Robin',
+      count: '1',
+      timestamp: '2026-10-29T12:00',
+      photoUrl: 'javascript:alert(1)',
+    }).success).toBe(false);
+  });
 });
 
 describe('sightingSchema', () => {

@@ -1,10 +1,15 @@
 import EntryForm from './entryForm';
+import { connection } from 'next/server';
 import { formatDateTimeLocal, getConfiguredTimezone } from '../lib/time';
 import Link from 'next/link';
 import { getData } from '../lib/storage';
 
+export const instant = false;
+
 export default async function Home() {
-  const today = formatDateTimeLocal(new Date(), getConfiguredTimezone()).slice(0, 10);
+  await connection();
+  const timezone = getConfiguredTimezone();
+  const today = formatDateTimeLocal(new Date(), timezone).slice(0, 10);
   const todaySightings = await getData();
   const todayBirds = [...todaySightings
     .filter((sighting) => sighting.timestamp.startsWith(today))
@@ -45,12 +50,17 @@ export default async function Home() {
         </div>
         <Link
           href="/dashboard"
-          className="self-start rounded-full border border-[#cfd9cf] px-4 py-2 text-sm font-medium text-[#315b47] transition hover:bg-[#eef4ed]"
+          className="inline-flex self-start items-center gap-2 rounded-xl border-2 border-[#315b47] bg-[#eef4ed] px-4 py-2.5 text-sm font-semibold text-[#315b47] shadow-sm transition hover:bg-[#dce8dd] focus:outline-none focus:ring-2 focus:ring-[#9fbea5] focus:ring-offset-2"
         >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+            <path d="M3 3v18h18" />
+            <path d="m7 16 4-5 3 3 5-7" />
+          </svg>
           View dashboard
         </Link>
         <EntryForm
-          initialTimestamp={formatDateTimeLocal(new Date(), getConfiguredTimezone())}
+          initialTimestamp={formatDateTimeLocal(new Date(), timezone)}
+          timezone={timezone}
           todayBirds={todayBirds}
         />
         <p className="border-t border-[#e4e8df] pt-5 text-xs leading-5 text-[#718077]">

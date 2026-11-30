@@ -23,6 +23,7 @@ export async function createBirdEntry(
     count: formData.get('count'),
     timestamp: formData.get('timestamp'),
     notes: formData.get('notes') || undefined,
+    photoUrl: formData.get('photoUrl') || undefined,
     tags: formData.getAll('tags'),
   });
 
@@ -58,6 +59,7 @@ export async function createBirdEntry(
       timezone,
       weather,
       notes: result.data.notes,
+      photoUrl: result.data.photoUrl,
       tags: result.data.tags,
     });
     revalidatePath('/');
@@ -81,11 +83,13 @@ export async function updateBirdEntry(formData: FormData) {
     id: sightingSchema.shape.id,
     count: z.coerce.number().int().positive(),
     notes: z.string().trim().optional(),
+    photoUrl: sightingSchema.shape.photoUrl,
     tags: z.array(z.string().trim().min(1)).max(10),
   }).safeParse({
     id: formData.get('id'),
     count: formData.get('count'),
     notes: formData.get('notes') || undefined,
+    photoUrl: formData.get('photoUrl') || undefined,
     tags: formData.getAll('tags'),
   });
 
@@ -93,6 +97,7 @@ export async function updateBirdEntry(formData: FormData) {
   const updated = await updateSighting(result.data.id, {
     count: result.data.count,
     notes: result.data.notes,
+    photoUrl: result.data.photoUrl,
     tags: result.data.tags,
   });
   revalidatePath('/');

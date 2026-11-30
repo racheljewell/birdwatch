@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const tagOptions = ['Feeder', 'Yard', 'Canopy', 'Nesting', 'Migration', 'Juvenile'] as const;
+export const tagOptions = ['Feeder', 'Fence', 'Tree', 'Ground', 'Bird bath', 'Juvenile', 'Male', 'Female', 'Pair'] as const;
 
 export const weatherDataSchema = z.object({
   temp: z.number(),
@@ -14,6 +14,11 @@ export const weatherDataSchema = z.object({
   source: z.literal('open-meteo'),
 });
 
+const photoUrlSchema = z.string().trim().url('Enter a valid photo URL.').refine((value) => {
+  const protocol = new URL(value).protocol;
+  return protocol === 'http:' || protocol === 'https:';
+}, 'Photo URL must use http or https.');
+
 export const birdFormSchema = z.object({
   commonName: z.string().trim().min(1, 'Common name is required.'),
   count: z.coerce.number().int().positive('Enter at least 1 bird.'),
@@ -21,6 +26,7 @@ export const birdFormSchema = z.object({
     message: 'Enter a valid timestamp.',
   }),
   notes: z.string().trim().optional(),
+  photoUrl: photoUrlSchema.optional(),
   tags: z.array(z.string().trim().min(1)).max(10).default([]),
 });
 
@@ -35,6 +41,7 @@ export const sightingSchema = z.object({
   timezone: z.string().min(1).optional(),
   weather: weatherDataSchema,
   notes: z.string().optional(),
+  photoUrl: photoUrlSchema.optional(),
   tags: z.array(z.string().trim().min(1)).max(10).default([]),
 });
 

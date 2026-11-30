@@ -1,0 +1,17 @@
+services:
+  birdwatch:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      DATA_FILE_PATH: /app/data/data.json
+      HOSTNAME: 0.0.0.0
+      NODE_OPTIONS: --max-old-space-size=512
+    volumes:
+      - birdwatch-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  birdwatch-data:

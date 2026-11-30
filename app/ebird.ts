@@ -133,6 +133,7 @@ export async function searchEBirdTaxa(query: string): Promise<EBirdTaxon[]> {
 
   const taxonomy = await loadTaxonomy();
   const normalizedQuery = query.trim().toLocaleLowerCase();
+  const queryWords = normalizedQuery.split(/\s+/).filter(Boolean);
   let localSpecies = new Set<string>();
 
   try {
@@ -144,9 +145,22 @@ export async function searchEBirdTaxa(query: string): Promise<EBirdTaxon[]> {
   return taxonomy
     .filter((taxon) => taxon.comName.toLocaleLowerCase().includes(normalizedQuery))
     .sort(
-      (first, second) =>
-        Number(localSpecies.has(second.speciesCode)) -
-        Number(localSpecies.has(first.speciesCode)),
+      (first, second) => {
+        const getMatchRank = (taxon: EBirdTaxon) => {
+          const name = taxon.comName.toLocaleLowerCase();
+          if (name === normalizedQuery) return 0;
+          if (name.startsWith(normalizedQuery)) return 1;
+          if (queryWords.some((word) => name.split(/\s+/).some((nameWord) => nameWord.startsWith(word)))) return 2;
+          return 3;
+        };
+        const matchRankDifference = getMatchRank(first) - getMatchRank(second);
+        if (matchRankDifference !== 0) return matchRankDifference;
+
+        const localRankDifference = Number(localSpecies.has(second.speciesCode)) - Number(localSpecies.has(first.speciesCode));
+        if (localRankDifference !== 0) return localRankDifference;
+
+        return first.comName.localeCompare(second.comName);
+      },
     )
     .slice(0, 10);
 }

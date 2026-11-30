@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-labelledby="title">
+  <title>Birdwatch birdhouse</title>
+  <rect width="48" height="48" rx="12" fill="#315b47"/>
+  <path d="M7 18 24 7l17 11M12 17v23h24V17" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="24" cy="27" r="5" fill="#315b47"/>
+  <path d="M18 35h12M20 40v4m8-4v4" stroke="#315b47" stroke-width="3" stroke-linecap="round"/>
+</svg>

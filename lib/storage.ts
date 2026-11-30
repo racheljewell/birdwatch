@@ -4,7 +4,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { sightingsSchema, type Sighting } from './schemas';
 
-const dataFilePath = path.join(process.cwd(), 'data.json');
+const dataFilePath = path.resolve(process.cwd(), process.env.DATA_FILE_PATH ?? 'data.json');
 const temporaryFilePath = dataFilePath + '.tmp';
 let writeQueue: Promise<unknown> = Promise.resolve();
 
@@ -37,7 +37,7 @@ export async function saveSighting(sighting: Sighting) {
 
 export async function updateSighting(
   id: Sighting['id'],
-  updates: Pick<Sighting, 'count' | 'notes' | 'tags'>,
+  updates: Pick<Sighting, 'count' | 'notes' | 'photoUrl' | 'tags'>,
 ) {
   const operation = writeQueue.then(async () => {
     const sightings = await getData();

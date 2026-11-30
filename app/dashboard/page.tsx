@@ -1,9 +1,13 @@
 import Link from 'next/link';
+import { connection } from 'next/server';
 import { getData } from '../../lib/storage';
 import { formatDateTimeLocal, getConfiguredTimezone } from '../../lib/time';
 import Dashboard from './dashboard';
 
+export const instant = false;
+
 export default async function DashboardPage() {
+  await connection();
   const sightings = await getData();
 
   return (

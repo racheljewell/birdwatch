@@ -28,14 +28,19 @@ export default function SampleDashboardPage() {
           <div className="flex flex-wrap gap-3">
             <Link
               href="/dashboard"
-              className="rounded-full border border-[#cfd9cf] px-5 py-3 text-sm font-medium text-[#315b47] transition hover:bg-[#eef4ed]"
+              className="inline-flex items-center gap-2 rounded-xl border-2 border-[#315b47] bg-[#eef4ed] px-5 py-3 text-sm font-semibold text-[#315b47] transition hover:bg-[#dce8dd] focus:outline-none focus:ring-2 focus:ring-[#9fbea5] focus:ring-offset-2"
             >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                <path d="M3 3v18h18" />
+                <path d="m7 16 4-5 3 3 5-7" />
+              </svg>
               Your dashboard
             </Link>
             <Link
               href="/"
-              className="rounded-full bg-[#315b47] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#264936]"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#315b47] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#264936] focus:outline-none focus:ring-2 focus:ring-[#9fbea5] focus:ring-offset-2"
             >
+              <span aria-hidden="true">+</span>
               Log a sighting
             </Link>
           </div>
