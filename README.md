@@ -55,24 +55,20 @@ Create a .env file in the project root:
 
 ~~~
 EBIRD_API_KEY=your_ebird_api_key
-WEATHER_LATITUDE=39.7392
-WEATHER_LONGITUDE=-104.9903
+WEATHER_LATITUDE=0.0000
+WEATHER_LONGITUDE=0.0000
 WEATHER_TIMEZONE=America/Denver
 EBIRD_RADIUS_KM=50
 EBIRD_LOOKBACK_DAYS=30
 DATA_FILE_PATH=data.json
 ~~~
 
-Use decimal-degree coordinates:
-
-- Latitude: north is positive, south is negative.
-- Longitude: east is positive, west is negative.
-- WEATHER_TIMEZONE is optional, but an IANA timezone such as America/Chicago is recommended. The form's default timestamp and manually entered timestamps use this configured location timezone.
+- Latitude - in decimal degrees
+- Longitude - in decimal degrees
+- WEATHER_TIMEZONE is optional, but an IANA timezone such as America/Denver is recommended. The form's default timestamp and manually entered timestamps use this configured location timezone.
 - EBIRD_RADIUS_KM controls how far from the fixed location local eBird suggestions may be found. The eBird API supports up to 50 km for this search.
 - EBIRD_LOOKBACK_DAYS controls how far back eBird observations are considered for local suggestions. The eBird API supports up to 30 days for this search.
 - DATA_FILE_PATH optionally selects the local JSON data file. Docker sets this to `/app/data/data.json` so the data is stored in the persistent `birdwatch-data` volume.
-
-Keep .env private. Never prefix these variables with NEXT_PUBLIC_, since the eBird key must remain server-side.
 
 ## Run locally
 
